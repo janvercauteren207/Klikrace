@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Klikrace</title>
+<meta name="description" content="Tien seconden, zo vaak mogelijk klikken. Wie haalt de hoogste score op het scorebord?">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Klikrace">
+<meta property="og:description" content="Tien seconden, zo vaak mogelijk klikken. Wie haalt de hoogste score op het scorebord?">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='36' r='24' fill='%23D93B0B'/%3E%3Ccircle cx='32' cy='28' r='22' fill='%23FF6B3D'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap">
+<style>
+/* Layout: een stopwatch-schijf voor de 10 seconden links, een tijdlijst met ranglijst rechts; onder elkaar op telefoons. */
+:root {
+  --bg: #EDF0F3; --surface: #FFFFFF; --surface2: #F4F6F8; --ink: #0E1823; --muted: #566676; --line: #D3DAE1;
+  --accent: #D93B0B; --accent-deep: #9E2A06; --on-accent: #FFFFFF; --accent-soft: rgba(217, 59, 11, .10);
+  --ok: #17784B; --bad: #B3261E; --ring-track: #DCE2E8; --scrim: rgba(6, 12, 18, .62); color-scheme: light;
+  --f-display: "Big Shoulders Display", "Arial Narrow", "Roboto Condensed", Impact, sans-serif;
+  --f-body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B121A; --surface: #121C27; --surface2: #182430; --ink: #E9EFF5; --muted: #93A3B4; --line: #25333F;
+    --accent: #FF6B3D; --accent-deep: #B8431F; --on-accent: #1A0A03; --accent-soft: rgba(255, 107, 61, .14);
+    --ok: #4CC38A; --bad: #FF8A80; --ring-track: #223140; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B121A; --surface: #121C27; --surface2: #182430; --ink: #E9EFF5; --muted: #93A3B4; --line: #25333F;
+  --accent: #FF6B3D; --accent-deep: #B8431F; --on-accent: #1A0A03; --accent-soft: rgba(255, 107, 61, .14);
+  --ok: #4CC38A; --bad: #FF8A80; --ring-track: #223140; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--f-body);
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { max-width: 1100px; margin: 0 auto; }
+
+/* kop */
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 22px; }
+.word { margin: 0; font: 900 clamp(48px, 10vw, 92px)/.86 var(--f-display); letter-spacing: .01em; text-transform: uppercase; }
+.word span { color: var(--accent); }
+.tag { margin: 8px 0 0; max-width: 34ch; color: var(--muted); font-size: 17px; text-wrap: balance; }
+.me { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; padding: 6px 16px 6px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.me img { width: 32px; height: 32px; border-radius: 50%; flex: none; }
+.me b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.me small { color: var(--muted); }
+
+/* indeling */
+.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+.card h2 { margin: 0; font: 800 28px/1 var(--f-display); letter-spacing: .04em; text-transform: uppercase; }
+.eyebrow { font: 700 12px var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+/* gate */
+.gate { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; background: var(--surface2); }
+.gate h3 { margin: 0 0 4px; font: 800 24px/1.1 var(--f-display); letter-spacing: .04em; text-transform: uppercase; }
+.gate p { margin: 0 0 10px; color: var(--muted); }
+.btn { display: inline-block; padding: 10px 18px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: 700 15px var(--f-body); letter-spacing: .04em; text-decoration: none; cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.status { min-height: 22px; margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+
+/* schijf */
+.dial { position: relative; width: min(100%, 380px); aspect-ratio: 1; margin: 6px auto 0; }
+.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--ring-track); stroke-width: 4; }
+.ring { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 289.03; stroke-dashoffset: 0; }
+.tap {
+  position: absolute; inset: 9%; display: grid; place-content: center; gap: 4px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); font-family: var(--f-display); text-align: center; cursor: pointer;
+  box-shadow: 0 10px 0 var(--accent-deep); transition: transform .06s ease-out, box-shadow .06s ease-out;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.tap:active, .tap.hit { transform: translateY(8px); box-shadow: 0 2px 0 var(--accent-deep); }
+.tap:disabled { background: var(--muted); box-shadow: 0 10px 0 var(--ring-track); cursor: not-allowed; }
+.dial.off .ring { stroke: var(--ring-track); }
+.tap:focus-visible { outline-offset: 8px; }
+.num { font-weight: 900; font-size: clamp(76px, 19vw, 140px); line-height: .88; font-variant-numeric: tabular-nums; }
+.lbl { font-weight: 700; font-size: clamp(15px, 3.6vw, 21px); letter-spacing: .14em; text-transform: uppercase; }
+.how { margin: 24px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+
+.read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.read div { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); }
+.read .eyebrow { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; letter-spacing: .1em; }
+.read b { display: block; font: 800 34px/1.05 var(--f-display); font-variant-numeric: tabular-nums; }
+
+.result { margin-top: 16px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); }
+.result .big { font: 900 64px/.9 var(--f-display); font-variant-numeric: tabular-nums; }
+.result .big small { font: 700 20px var(--f-display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-left: 8px; }
+.result p { margin: 6px 0 0; }
+.save { color: var(--muted); }
+.save.ok { color: var(--ok); } .save.bad { color: var(--bad); }
+.note { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 14px; }
+
+.fine { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+
+/* scorebord */
+.bhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.live { display: inline-flex; align-items: center; gap: 6px; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.tbl-wrap { overflow: auto; max-height: 640px; margin-top: 12px; border-top: 1px solid var(--line); }
+table { width: 100%; border-collapse: collapse; }
+th { position: sticky; top: 0; padding: 10px 8px; background: var(--surface); text-align: left; font: 700 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+th.r, td.r { text-align: right; }
+td { padding: 9px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+td.rk { width: 48px; font: 800 28px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+td.sc { font: 800 30px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+td.pg { color: var(--muted); font-variant-numeric: tabular-nums; }
+tr.lead td.rk { color: var(--accent); }
+tr.mine { background: var(--accent-soft); }
+.pl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pl img { width: 30px; height: 30px; border-radius: 50%; flex: none; }
+.pl span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.pl em { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 700 11px var(--f-body); font-style: normal; letter-spacing: .08em; text-transform: uppercase; }
+.del { margin-left: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font: 600 12px var(--f-body); cursor: pointer; }
+.del.sure { border-color: var(--bad); color: var(--bad); }
+.bmsg { margin: 18px 0 0; padding: 22px 8px; text-align: center; color: var(--muted); }
+
+/* uitleg-popup */
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+.btn.help { padding: 9px 16px; }
+.btn.help:disabled { opacity: .45; cursor: not-allowed; }
+.overlay {
+  position: fixed; inset: 0; z-index: 50; display: flex; overflow-y: auto; overscroll-behavior: contain; background: var(--scrim);
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.dlg {
+  position: relative; display: flex; flex-direction: column; width: min(100%, 560px); max-height: 100%; margin: auto; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+  animation: pop .18s ease-out;
+}
+@keyframes pop { from { opacity: 0; transform: translateY(10px); } }
+.dlg h2 { margin: 0 44px 8px 0; font: 900 clamp(34px, 9vw, 48px)/.92 var(--f-display); letter-spacing: .01em; text-transform: uppercase; }
+.dlg h2 span { color: var(--accent); }
+.dlg .lead { margin: 0 0 20px; font-size: 18px; text-wrap: balance; }
+.dlg .scroll { min-height: 0; overflow-y: auto; padding: 26px 26px 6px; overscroll-behavior: contain; }
+.dlg .foot { flex: none; padding: 14px 26px 22px; border-top: 1px solid var(--line); background: var(--surface); }
+.dlg .x { position: absolute; z-index: 1; top: 12px; right: 12px; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); font: 400 26px/1 var(--f-body); cursor: pointer; }
+.steps { display: grid; gap: 16px; margin: 0 0 18px; padding: 0; list-style: none; counter-reset: st; }
+.steps li { position: relative; min-height: 40px; padding-left: 54px; counter-increment: st; }
+.steps li::before {
+  content: counter(st); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); font: 900 22px/1 var(--f-display);
+}
+.steps h3 { margin: 0 0 2px; font: 800 21px/1.1 var(--f-display); letter-spacing: .04em; text-transform: uppercase; }
+.steps p { margin: 0; color: var(--muted); }
+.rules { display: grid; gap: 6px; margin: 0 0 16px; padding: 12px 14px; border-radius: 10px; background: var(--surface2); color: var(--muted); font-size: 14px; }
+.rules b { color: var(--ink); }
+.dlg .btn { padding: 12px 22px; font-size: 16px; }
+
+@media (max-width: 480px) {
+  .dlg .scroll { padding: 20px 18px 4px; }
+  .dlg .foot { padding: 12px 18px 18px; }
+  .dlg .lead { margin-bottom: 14px; font-size: 16px; }
+  .steps { gap: 12px; margin-bottom: 14px; }
+  .steps li { padding-left: 48px; }
+  .steps li::before { width: 34px; height: 34px; font-size: 20px; }
+  .steps h3 { font-size: 19px; }
+  .steps p { font-size: 15px; line-height: 1.4; }
+  .rules { padding: 10px 12px; font-size: 13px; }
+  .dlg .foot .btn { width: 100%; }
+  .card { padding: 16px; }
+  .read b { font-size: 28px; }
+  td.pg, th.pg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ===== losse website: inloggen, account, instellingen ===== */
+.tools { gap: 10px; }
+.me { padding: 4px 6px 4px 14px; }
+.me b { max-width: 16ch; }
+.me .out { flex: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: 600 13px var(--f-body); cursor: pointer; }
+.me .out:hover { background: var(--surface2); }
+
+.auth { max-width: 520px; margin: 8px auto 0; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 14px 0 18px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); }
+.seg button { padding: 10px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: 700 15px var(--f-body); letter-spacing: .03em; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+.field { display: grid; gap: 6px; margin: 0 0 14px; }
+.field label { font-weight: 600; font-size: 15px; }
+.field input { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 17px var(--f-body); }
+.field input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.pw { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.pw .btn { padding: 0 14px; }
+.hint { margin: -6px 0 14px; color: var(--muted); font-size: 13.5px; }
+.err { margin: 0 0 14px; padding: 10px 12px; border-left: 4px solid var(--bad); border-radius: 6px; background: var(--surface2); color: var(--bad); font-weight: 600; }
+.okmsg { margin: 0 0 14px; padding: 10px 12px; border-left: 4px solid var(--ok); border-radius: 6px; background: var(--surface2); }
+.auth .btn.wide { width: 100%; padding: 13px 18px; font-size: 17px; }
+.auth .btn:disabled { opacity: .6; cursor: wait; }
+.auth .fine { margin-top: 14px; }
+.cfg h2 { margin-bottom: 10px; }
+.cfg code { padding: 1px 6px; border-radius: 4px; background: var(--surface2); font: 14px ui-monospace, Menlo, Consolas, monospace; }
+.cfg ol { margin: 10px 0 0; padding-left: 22px; }
+.cfg li { margin: 6px 0; }
+.conn { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 14px; }
+
+/* gastmodus */
+.auth .alt { margin: 12px 0 0; }
+.lock { margin-top: 14px; padding: 18px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface2); }
+.lock h3 { margin: 0 0 6px; font: 800 22px/1.1 var(--f-display); letter-spacing: .04em; text-transform: uppercase; }
+.lock p { margin: 0 0 12px; color: var(--muted); }
+.lock .acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.live.off i { animation: none; background: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 class="word">Klik<span>race</span></h1>
+      <p class="tag">Tien seconden. Zo vaak mogelijk klikken. Speel meteen, of maak een account voor het scorebord.</p>
+    </div>
+    <div class="tools">
+      <button id="helpBtn" class="btn ghost help" type="button" aria-haspopup="dialog">Uitleg</button>
+      <div id="meChip" class="me" hidden><b id="meName"></b><button id="logoutBtn" class="out" type="button">Uitloggen</button></div>
+    </div>
+  </header>
+
+  <section id="cfgView" class="card cfg auth" hidden>
+    <h2>Nog niet gekoppeld</h2>
+    <p>Deze website heeft nog geen database. Open <code>index.html</code> in een teksteditor en vul bovenaan bij <code>CONFIG</code> je Supabase-adres en sleutel in. Daarna upload je het bestand opnieuw.</p>
+  </section>
+
+  <section id="authView" class="card auth" aria-labelledby="hAuth" hidden>
+    <h2 id="hAuth" class="eyebrow">Meedoen</h2>
+    <div class="seg" role="group" aria-label="Kies wat je wilt doen">
+      <button id="tabLogin" type="button" aria-pressed="true">Inloggen</button>
+      <button id="tabReg" type="button" aria-pressed="false">Account maken</button>
+    </div>
+    <form id="authForm" novalidate>
+      <div class="field">
+        <label for="fUser">Naam</label>
+        <input id="fUser" name="username" type="text" inputmode="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
+      </div>
+      <p id="hintUser" class="hint" hidden>3 tot 20 tekens: letters, cijfers, _ . of -. Deze naam zie je op het scorebord.</p>
+      <div class="field">
+        <label for="fPass">Wachtwoord</label>
+        <div class="pw">
+          <input id="fPass" name="password" type="password" autocomplete="current-password" maxlength="72" required>
+          <button id="pwToggle" class="btn ghost" type="button" aria-controls="fPass" aria-pressed="false">Toon</button>
+        </div>
+      </div>
+      <p id="hintPass" class="hint" hidden>Minstens 6 tekens. Er is geen e-mail, dus je kunt je wachtwoord niet laten terugsturen. Gebruik hier niet een wachtwoord dat je ook ergens anders gebruikt.</p>
+      <p id="authErr" class="err" role="alert" hidden></p>
+      <p id="authInfo" class="okmsg" role="status" hidden></p>
+      <button id="authGo" class="btn wide" type="submit">Inloggen</button>
+    </form>
+    <p id="conn" class="conn" hidden></p>
+    <p class="alt"><button id="guestBtn" class="btn ghost wide" type="button">Terug naar meteen spelen</button></p>
+    <p class="fine">Je naam, score en aantal pogingen zijn zichtbaar voor iedereen die meespeelt.</p>
+  </section>
+
+  <main id="gameView" class="layout" hidden>
+    <section class="card" aria-labelledby="hPlay">
+      <h2 id="hPlay" class="eyebrow">Jouw ronde</h2>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <div class="dial" id="dial">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="ring-bg" cx="50" cy="50" r="46"></circle>
+          <circle id="ring" class="ring" cx="50" cy="50" r="46"></circle>
+        </svg>
+        <button id="tap" class="tap" type="button" disabled aria-label="Klik zo vaak mogelijk. De klok start bij je eerste klik.">
+          <span id="num" class="num">0</span>
+          <span id="lbl" class="lbl">Klik om te starten</span>
+        </button>
+      </div>
+      <p class="how">De klok start bij je eerste klik. Spatiebalk of Enter werkt ook.</p>
+
+      <div class="read" aria-live="off">
+        <div><span class="eyebrow">Tijd</span><b id="rdTime">10,00</b></div>
+        <div><span class="eyebrow">Klik/sec</span><b id="rdCps">0,0</b></div>
+        <div><span class="eyebrow">Beste</span><b id="rdBest">0</b></div>
+      </div>
+
+      <div id="result" class="result" hidden aria-live="polite">
+        <div class="big"><span id="resScore">0</span><small>klikken</small></div>
+        <p id="resMeta"></p>
+        <p id="resSave" class="save"></p>
+        <p><button id="resRetry" class="btn ghost" type="button" hidden>Opnieuw proberen op te slaan</button></p>
+        <p><button id="resJoin" class="btn" type="button" hidden>Account maken voor het scorebord</button></p>
+      </div>
+    </section>
+
+    <section class="card board" aria-labelledby="hBoard">
+      <div class="bhead">
+        <h2 id="hBoard">Scorebord</h2>
+        <span class="eyebrow live"><i></i><span id="boardCount">live</span></span>
+      </div>
+      <p id="boardMsg" class="bmsg">Scorebord laden…</p>
+      <div id="lockBox" class="lock" hidden>
+        <h3>Alleen met account</h3>
+        <p>Je speelt nu als gast en je score blijft op dit toestel. Wil je zien hoe je vrienden scoren en zelf op het bord staan? Maak een account met alleen een naam en wachtwoord.</p>
+        <div class="acts"><button id="lockReg" class="btn" type="button">Account maken</button><button id="lockLogin" class="btn ghost" type="button">Inloggen</button></div>
+      </div>
+      <div id="tblWrap" class="tbl-wrap" hidden>
+        <table>
+          <caption class="eyebrow" style="text-align:left;position:absolute;left:-9999px">Ranglijst van beste scores</caption>
+          <thead><tr><th scope="col">#</th><th scope="col">Speler</th><th scope="col" class="r">Beste</th><th scope="col" class="r pg">Pogingen</th></tr></thead>
+          <tbody id="boardBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="helpTitle" aria-describedby="helpLead">
+    <button id="helpX" class="x" type="button" aria-label="Uitleg sluiten">&times;</button>
+    <div class="scroll">
+    <h2 id="helpTitle">Zo werkt Klik<span>race</span></h2>
+    <p id="helpLead" class="lead">Het doel: zo vaak mogelijk klikken in 10 seconden. Met een account eindig je bovenaan het scorebord.</p>
+    <ol class="steps">
+      <li><h3>Klik om te starten</h3><p>Druk op de grote knop. De klok van 10 seconden start bij je eerste klik. Op een toetsenbord werken spatiebalk en Enter ook.</p></li>
+      <li><h3>Blijf klikken</h3><p>Elke klik telt. Daarna zie je je score en je klikken per seconde. Opnieuw spelen mag zo vaak je wilt.</p></li>
+      <li><h3>Op het scorebord?</h3><p>Maak een account met alleen een naam en wachtwoord. Dan komt je beste score live op het scorebord, voor alle spelers zichtbaar. Wie de meeste klikken heeft, staat bovenaan. Jouw rij heet &ldquo;jij&rdquo;.</p></li>
+    </ol>
+    <div class="rules">
+      <span><b>Meteen spelen.</b> Je hoeft niets in te vullen. Zonder account blijft je beste score op dit toestel.</span>
+      <span><b>Alleen je beste telt.</b> Een zwakkere ronde kost je niets.</span>
+      <span><b>Een account is gratis.</b> Alleen een naam en wachtwoord, geen e-mail. Je naam, score en aantal pogingen zijn dan zichtbaar voor andere spelers.</span>
+    </div>
+    </div>
+    <div class="foot"><button id="helpGo" class="btn" type="button">Aan de slag</button></div>
+  </div>
+</div>
+<script>
+(function () {
+'use strict';
+
+/* ======================================================================
+   INSTELLINGEN: vul hier de twee gegevens van je Supabase-project in.
+   Je vindt ze in Supabase via de knop "Connect" bovenaan je project.
+   ====================================================================== */
+const CONFIG = {
+  SUPABASE_URL: 'https://fxhijtvorsdnosfmyreg.supabase.co',    // bijvoorbeeld https://abcdefghij.supabase.co
+  SUPABASE_KEY: 'sb_publishable_b4bTvuIbTh6TRKLIp8Y8AA_I-8e_3-X' // begint met sb_publishable_ (of eyJ bij de oude anon-sleutel)
+};
+
+const $ = id => document.getElementById(id);
+const DURATION = 10000, MIN_GAP = 25, CIRC = 2 * Math.PI * 46, POLL_MS = 6000, HTTP_MS = 12000;
+const TOKEN_KEY = 'klikrace.token', SEEN_KEY = 'klikrace.uitleg', GUEST_KEY = 'klikrace.gast';
+const nf1 = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const S = {
+  token: '', name: '', best: 0,
+  phase: 'boot',            // boot | auth | idle | run | done
+  mode: 'login',            // login | register
+  count: 0, t0: 0, lastPress: 0, raf: 0, doneAt: 0,
+  rows: [], boardReady: false, boardBusy: false, pollTimer: 0, boardTimeout: 0,
+  saveState: '', saveNote: '', pendingScore: null, saveChain: Promise.resolve(),
+  helpOpen: false, busy: false, guest: false, rank: null
+};
+const el = {};
+['dial', 'tap', 'num', 'lbl', 'ring', 'rdTime', 'rdCps', 'rdBest', 'status', 'result', 'resScore', 'resMeta', 'resSave', 'resRetry',
+ 'boardMsg', 'tblWrap', 'boardBody', 'boardCount', 'meChip', 'meName', 'logoutBtn', 'help', 'helpBtn', 'helpGo', 'helpX',
+ 'cfgView', 'authView', 'gameView', 'tabLogin', 'tabReg', 'authForm', 'fUser', 'fPass', 'pwToggle', 'hintUser', 'hintPass',
+ 'authErr', 'authInfo', 'authGo', 'conn', 'guestBtn', 'resJoin', 'lockBox', 'lockReg', 'lockLogin'].forEach(id => { el[id] = $(id); });
+el.ring.style.strokeDasharray = String(CIRC);
+
+/* ---------- opslag per apparaat (alleen gemak, mag ontbreken) ---------- */
+const mem = {};
+function lsGet(k) { try { const v = localStorage.getItem(k); return v == null ? (mem[k] || '') : v; } catch (e) { return mem[k] || ''; } }
+function lsSet(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch (e) { /* geen opslag beschikbaar */ } }
+function lsDel(k) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) { /* idem */ } }
+
+/* ---------- verbinding met de database ---------- */
+function apiBase() {
+  try {
+    const u = new URL(String(CONFIG.SUPABASE_URL).trim());
+    return u.protocol === 'https:' ? u.origin : '';
+  } catch (e) { return ''; }
+}
+function configured() {
+  const k = String(CONFIG.SUPABASE_KEY || '').trim();
+  return !!apiBase() && k.length > 20 && !/PLAK_HIER/.test(k);
+}
+async function rpc(name, args) {
+  const key = String(CONFIG.SUPABASE_KEY).trim();
+  const headers = { 'Content-Type': 'application/json', apikey: key };
+  if (key.indexOf('eyJ') === 0) headers.Authorization = 'Bearer ' + key;   // oude anon-sleutel is een JWT
+  const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), HTTP_MS);
+  let res;
+  try {
+    res = await fetch(apiBase() + '/rest/v1/rpc/' + name, { method: 'POST', headers, body: JSON.stringify(args || {}), signal: ctrl.signal });
+  } catch (e) { throw { kind: 'network' }; } finally { clearTimeout(to); }
+  let body = null;
+  try { body = await res.json(); } catch (e) { body = null; }
+  if (!res.ok) throw { kind: 'http', status: res.status, body: body };
+  return body;
+}
+function describeFailure(e) {
+  if (!e || e.kind === 'network') return 'Geen verbinding met de database. Controleer je internet en probeer het opnieuw.';
+  if (e.status === 404) return 'De database is nog niet klaar: het bestand setup.sql is niet uitgevoerd (foutcode 404).';
+  if (e.status === 401 || e.status === 403) return 'De sleutel in index.html klopt niet of is niet toegestaan (foutcode ' + e.status + ').';
+  if (e.status === 429) return 'Te veel verzoeken achter elkaar. Wacht even en probeer het opnieuw.';
+  return 'De database gaf een onverwachte fout (foutcode ' + (e.status || '?') + ').';
+}
+const ERR_TEXT = {
+  naam_ongeldig: 'Kies een naam van 3 tot 20 tekens met alleen letters, cijfers, _ . of -.',
+  wachtwoord_ongeldig: 'Kies een wachtwoord van minstens 6 tekens (maximaal 72).',
+  naam_bezet: 'Die naam is al bezet. Kies een andere naam.',
+  vol: 'Dit spel zit vol. Vraag de beheerder om plaats te maken.',
+  ongeldig: 'Naam of wachtwoord klopt niet.',
+  geblokkeerd: 'Te veel mislukte pogingen voor deze naam. Probeer het over 5 minuten opnieuw.',
+  sessie: 'Je sessie is verlopen. Log opnieuw in.',
+  te_snel: 'Je score kwam te snel na de vorige en is niet bewaard.',
+  score_ongeldig: 'Deze score is niet toegestaan en is niet bewaard.'
+};
+
+/* ---------- schermen ---------- */
+function show(view) {
+  el.cfgView.hidden = view !== 'cfg';
+  el.authView.hidden = view !== 'auth';
+  el.gameView.hidden = view !== 'game';
+  el.meChip.hidden = view !== 'game';
+}
+function setMode(mode) {
+  S.mode = mode;
+  const reg = mode === 'register';
+  el.tabLogin.setAttribute('aria-pressed', String(!reg));
+  el.tabReg.setAttribute('aria-pressed', String(reg));
+  el.authGo.textContent = reg ? 'Account maken en spelen' : 'Inloggen';
+  el.hintUser.hidden = !reg; el.hintPass.hidden = !reg;
+  el.fPass.autocomplete = reg ? 'new-password' : 'current-password';
+  el.authErr.hidden = true; el.authInfo.hidden = true;
+}
+function authError(msg) { el.authInfo.hidden = true; el.authErr.textContent = msg; el.authErr.hidden = false; }
+function authInfo(msg) { el.authErr.hidden = true; el.authInfo.textContent = msg; el.authInfo.hidden = false; }
+
+/* Het inlogscherm bereik je vanuit het gastspel (Inloggen of Account maken). */
+function enterAuth(mode, info) {
+  stopPolling(); cancelAnimationFrame(S.raf);
+  S.phase = 'auth'; S.guest = false; S.token = ''; S.name = ''; S.best = 0; S.rows = [];
+  show('auth'); setMode(mode || 'login');
+  if (info) authInfo(info);
+  el.fPass.value = '';
+  if (!S.helpOpen) el.fUser.focus({ preventScroll: true });
+}
+function goAuth(mode) { if (S.phase === 'run') return; enterAuth(mode); }
+/* Het spel zelf: zonder account (gast) of ingelogd. Een gast bewaart alleen zijn beste score op dit toestel. */
+function enterGuest(info) {
+  stopPolling(); cancelAnimationFrame(S.raf);
+  S.guest = true; S.token = ''; S.name = ''; S.rows = []; S.rank = null;
+  S.best = Number(lsGet(GUEST_KEY)) || 0;
+  S.phase = 'idle'; S.saveState = ''; S.pendingScore = null;
+  el.meName.textContent = 'Gast'; el.logoutBtn.textContent = 'Inloggen';
+  el.status.textContent = info || '';
+  el.result.hidden = true; el.resJoin.hidden = true;
+  el.boardMsg.hidden = true; el.tblWrap.hidden = true; el.lockBox.hidden = false;
+  el.boardCount.textContent = 'met account'; el.boardCount.parentElement.classList.add('off');
+  show('game'); paintIdle();
+}
+function enterGame(name, best) {
+  S.guest = false; S.rank = null;
+  S.name = name; S.best = best || 0; S.phase = 'idle'; S.saveState = ''; S.pendingScore = null;
+  el.meName.textContent = name; el.logoutBtn.textContent = 'Uitloggen'; el.status.textContent = '';
+  el.lockBox.hidden = true; el.resJoin.hidden = true;
+  el.result.hidden = true; el.boardMsg.hidden = false; el.boardMsg.textContent = 'Scorebord laden…'; el.tblWrap.hidden = true;
+  el.boardCount.textContent = 'live'; el.boardCount.parentElement.classList.remove('off');
+  show('game'); paintIdle(); startPolling();
+}
+
+/* ---------- schijf en tellers ---------- */
+function paint(elapsed) {
+  const e = Math.max(0, Math.min(DURATION, elapsed));
+  el.ring.style.strokeDashoffset = String(CIRC * (e / DURATION));
+  el.rdTime.textContent = nf2.format((DURATION - e) / 1000);
+  el.rdCps.textContent = nf1.format(e > 400 ? S.count / (e / 1000) : 0);
+  el.num.textContent = String(S.count);
+}
+function paintIdle() {
+  el.dial.classList.remove('off');
+  el.ring.style.strokeDashoffset = '0';
+  el.rdTime.textContent = nf2.format(DURATION / 1000); el.rdCps.textContent = nf1.format(0);
+  el.rdBest.textContent = String(S.best);
+  el.num.textContent = '0'; el.lbl.textContent = 'Klik om te starten'; el.tap.disabled = false;
+}
+function bump() { el.tap.classList.add('hit'); setTimeout(() => el.tap.classList.remove('hit'), 55); }
+
+function press(ev) {
+  if (ev && ev.isTrusted === false) return;
+  if (S.helpOpen || (!S.token && !S.guest) || S.phase === 'boot' || S.phase === 'auth') return;
+  const now = performance.now();
+  if (S.phase === 'run') {
+    if (now - S.t0 >= DURATION) { finish(); return; }
+    if (now - S.lastPress < MIN_GAP) return;
+    S.lastPress = now; S.count++; bump(); paint(now - S.t0); return;
+  }
+  if (S.phase === 'done' && now - S.doneAt < 700) return;
+  begin(now);
+}
+function begin(now) {
+  S.phase = 'run'; S.count = 1; S.t0 = now; S.lastPress = now; el.helpBtn.disabled = true; el.logoutBtn.disabled = true;
+  el.result.hidden = true; el.resRetry.hidden = true; el.resJoin.hidden = true; el.status.textContent = ''; el.lbl.textContent = 'Klik klik klik!';
+  bump(); paint(0); cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(tick);
+}
+function tick() {
+  const elapsed = performance.now() - S.t0;
+  if (elapsed >= DURATION) { finish(); return; }
+  paint(elapsed); S.raf = requestAnimationFrame(tick);
+}
+function finish() {
+  if (S.phase !== 'run') return;
+  cancelAnimationFrame(S.raf); S.phase = 'done'; S.doneAt = performance.now();
+  el.helpBtn.disabled = false; el.logoutBtn.disabled = false;
+  paint(DURATION); el.lbl.textContent = 'Tijd om! Nog een keer?';
+  const score = S.count;
+  el.resScore.textContent = String(score);
+  el.resMeta.textContent = nf1.format(score / (DURATION / 1000)) + ' klikken per seconde';
+  el.result.hidden = false;
+  S.pendingScore = score; S.saveNote = '';
+  if (S.guest) { saveGuest(score); return; }
+  S.saveChain = S.saveChain.then(() => save(score));
+}
+function saveGuest(score) {
+  const record = score > S.best;
+  if (record) { S.best = score; lsSet(GUEST_KEY, String(score)); }
+  el.rdBest.textContent = String(S.best);
+  S.saveNote = record ? 'Nieuw record op dit toestel.' : 'Je beste op dit toestel blijft ' + S.best + '.';
+  S.saveState = 'guest'; S.pendingScore = null; renderSave();
+}
+
+/* ---------- score opslaan ---------- */
+async function save(score) {
+  if (!S.token) return;
+  S.saveState = 'saving'; renderSave();
+  try {
+    const r = await rpc('klik_submit', { p_token: S.token, p_score: score });
+    if (r && r.ok) {
+      S.best = r.best; el.rdBest.textContent = String(r.best);
+      S.saveNote = r.record ? (r.plays === 1 ? 'Eerste score op het bord.' : 'Nieuw persoonlijk record.') : 'Je beste blijft ' + r.best + '.';
+      S.rank = r.best > 0 ? { rank: r.rank, total: r.total } : null;
+      S.saveState = 'saved'; S.pendingScore = null;
+      refreshBoard();
+    } else if (r && r.error === 'sessie') {
+      lsDel(TOKEN_KEY); enterGuest(ERR_TEXT.sessie); return;
+    } else {
+      S.saveState = 'rejected'; S.saveNote = ERR_TEXT[r && r.error] || 'Je score is niet bewaard.'; S.pendingScore = null;
+    }
+  } catch (e) { S.saveState = 'failed'; }
+  renderSave();
+}
+function renderSave() {
+  const s = el.resSave; s.className = 'save'; el.resRetry.hidden = true; el.resJoin.hidden = S.saveState !== 'guest';
+  if (S.saveState === 'saving') s.textContent = 'Score opslaan…';
+  else if (S.saveState === 'saved') {
+    s.textContent = S.saveNote + (S.rank ? ' Je staat op plek ' + S.rank.rank + ' van ' + S.rank.total + '.' : '');
+    s.classList.add('ok');
+  } else if (S.saveState === 'failed') {
+    s.textContent = 'Opslaan is mislukt. Je score staat nog klaar.'; s.classList.add('bad'); el.resRetry.hidden = false;
+  } else if (S.saveState === 'rejected') { s.textContent = S.saveNote; s.classList.add('bad'); }
+  else if (S.saveState === 'guest') s.textContent = S.saveNote + ' Wil je op het scorebord? Maak een account.';
+  else s.textContent = '';
+}
+el.resRetry.addEventListener('click', () => {
+  if (S.pendingScore == null) return;
+  const sc = S.pendingScore; S.saveChain = S.saveChain.then(() => save(sc));
+});
+
+/* ---------- scorebord ---------- */
+function startPolling() {
+  stopPolling(); refreshBoard();
+  S.pollTimer = setInterval(() => { if (!document.hidden && S.phase !== 'auth') refreshBoard(); }, POLL_MS);
+  clearTimeout(S.boardTimeout);
+  S.boardTimeout = setTimeout(() => {
+    if (!S.boardReady) { el.boardMsg.hidden = false; el.boardMsg.textContent = 'Het scorebord reageert niet. Controleer je verbinding.'; }
+  }, 10000);
+}
+function stopPolling() { clearInterval(S.pollTimer); clearTimeout(S.boardTimeout); S.pollTimer = 0; S.boardReady = false; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token && S.phase !== 'auth' && S.phase !== 'boot') refreshBoard(); });
+
+async function refreshBoard() {
+  if (S.boardBusy || !S.token) return;
+  S.boardBusy = true;
+  try {
+    const r = await rpc('klik_board', { p_token: S.token });
+    if (r && r.ok) { S.rows = Array.isArray(r.rows) ? r.rows : []; S.boardReady = true; renderBoard(); }
+    else if (r && r.error === 'sessie') { lsDel(TOKEN_KEY); enterGuest(ERR_TEXT.sessie); }
+  } catch (e) {
+    if (!S.boardReady) { el.boardMsg.hidden = false; el.tblWrap.hidden = true; el.boardMsg.textContent = 'Het scorebord kan niet worden geladen.'; }
+  } finally { S.boardBusy = false; }
+}
+function renderBoard() {
+  const rows = S.rows.map(r => ({ name: String(r.name || ''), best: Number(r.best) || 0, plays: Number(r.plays) || 0, mine: !!r.mine }));
+  if (!rows.length) {
+    el.tblWrap.hidden = true; el.boardMsg.hidden = false;
+    el.boardMsg.textContent = 'Nog geen scores. Speel een ronde en sta bovenaan.'; el.boardCount.textContent = 'live'; return;
+  }
+  el.boardCount.textContent = rows.length + (rows.length === 1 ? ' speler' : ' spelers');
+  el.boardMsg.hidden = true; el.tblWrap.hidden = false;
+  const frag = document.createDocumentFragment();
+  rows.forEach(r => {
+    const rank = 1 + rows.filter(x => x.best > r.best).length;
+    const tr = document.createElement('tr');
+    if (r.mine) tr.className = 'mine'; else if (rank === 1) tr.className = 'lead';
+    if (r.mine && rank === 1) tr.className = 'mine lead';
+    const rk = document.createElement('td'); rk.className = 'rk'; rk.textContent = String(rank);
+    const pl = document.createElement('td'); const box = document.createElement('div'); box.className = 'pl';
+    const nm = document.createElement('span'); nm.textContent = r.name; box.appendChild(nm);
+    if (r.mine) { const em = document.createElement('em'); em.textContent = 'jij'; box.appendChild(em); }
+    pl.appendChild(box);
+    const sc = document.createElement('td'); sc.className = 'sc r'; sc.textContent = String(r.best);
+    const pg = document.createElement('td'); pg.className = 'pg r'; pg.textContent = String(r.plays);
+    tr.append(rk, pl, sc, pg); frag.appendChild(tr);
+    if (r.mine) { S.best = Math.max(S.best, r.best); el.rdBest.textContent = String(S.best); }
+  });
+  el.boardBody.replaceChildren(frag);
+}
+
+/* ---------- inloggen en account maken ---------- */
+el.tabLogin.addEventListener('click', () => setMode('login'));
+el.tabReg.addEventListener('click', () => setMode('register'));
+el.pwToggle.addEventListener('click', () => {
+  const on = el.fPass.type === 'password';
+  el.fPass.type = on ? 'text' : 'password';
+  el.pwToggle.textContent = on ? 'Verberg' : 'Toon'; el.pwToggle.setAttribute('aria-pressed', String(on));
+});
+el.authForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (S.busy) return;
+  const name = el.fUser.value.trim(), pass = el.fPass.value;
+  el.authErr.hidden = true; el.authInfo.hidden = true;
+  if (!name) { authError('Vul je naam in.'); el.fUser.focus(); return; }
+  if (!pass) { authError('Vul je wachtwoord in.'); el.fPass.focus(); return; }
+  if (S.mode === 'register' && !/^[A-Za-z0-9_.-]{3,20}$/.test(name)) { authError(ERR_TEXT.naam_ongeldig); el.fUser.focus(); return; }
+  if (S.mode === 'register' && pass.length < 6) { authError(ERR_TEXT.wachtwoord_ongeldig); el.fPass.focus(); return; }
+  S.busy = true; el.authGo.disabled = true; el.guestBtn.disabled = true;
+  try {
+    const r = await rpc(S.mode === 'register' ? 'klik_register' : 'klik_login', { p_username: name, p_password: pass });
+    if (r && r.ok && r.token) {
+      S.token = r.token; lsSet(TOKEN_KEY, r.token);
+      el.fPass.value = '';
+      let best = 0;
+      try { const me = await rpc('klik_me', { p_token: r.token }); if (me && me.ok) best = me.best; } catch (x) { /* niet erg */ }
+      enterGame(r.username, best);
+      if (!el.help.hidden) return;
+      el.tap.focus({ preventScroll: true });
+    } else authError(ERR_TEXT[r && r.error] || 'Dat is niet gelukt. Probeer het opnieuw.');
+  } catch (err) { authError(describeFailure(err)); }
+  finally { S.busy = false; el.authGo.disabled = false; el.guestBtn.disabled = false; }
+});
+el.logoutBtn.addEventListener('click', async () => {
+  if (S.guest) { goAuth('login'); return; }          // als gast heet deze knop "Inloggen"
+  const t = S.token; lsDel(TOKEN_KEY); el.fUser.value = '';
+  enterGuest('Je bent uitgelogd.');
+  try { await rpc('klik_logout', { p_token: t }); } catch (e) { /* de sessie verloopt vanzelf */ }
+});
+el.guestBtn.addEventListener('click', () => enterGuest());
+el.lockReg.addEventListener('click', () => goAuth('register'));
+el.lockLogin.addEventListener('click', () => goAuth('login'));
+el.resJoin.addEventListener('click', () => goAuth('register'));
+
+/* ---------- invoer ---------- */
+el.tap.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); press(e); });
+el.tap.addEventListener('click', e => e.preventDefault());
+el.tap.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(e); } });
+el.tap.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
+
+/* ---------- uitleg ---------- */
+let helpOpener = null, helpDownOnBackdrop = false;
+function openHelp() {
+  if (S.helpOpen || S.phase === 'run') return;
+  S.helpOpen = true; helpOpener = document.activeElement; el.help.hidden = false;
+  el.helpGo.focus({ preventScroll: true });
+}
+function closeHelp(toGame) {
+  if (!S.helpOpen) return;
+  S.helpOpen = false; el.help.hidden = true; lsSet(SEEN_KEY, '1');
+  let target = null;
+  if (toGame) target = (!el.gameView.hidden && !el.tap.disabled) ? el.tap : (!el.authView.hidden ? el.fUser : null);
+  if (!target) target = (helpOpener && helpOpener !== document.body && document.contains(helpOpener) && !helpOpener.disabled) ? helpOpener : el.helpBtn;
+  helpOpener = null;
+  try { target.focus({ preventScroll: true }); } catch (e) { /* geen focus mogelijk */ }
+}
+el.helpBtn.addEventListener('click', openHelp);
+el.helpGo.addEventListener('click', () => closeHelp(true));
+el.helpX.addEventListener('click', () => closeHelp(false));
+el.help.addEventListener('pointerdown', e => { helpDownOnBackdrop = e.target === el.help; });
+el.help.addEventListener('click', e => { if (e.target === el.help && helpDownOnBackdrop) closeHelp(false); });
+document.addEventListener('keydown', e => {
+  if (!S.helpOpen) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeHelp(false); return; }
+  if (e.key !== 'Tab') return;
+  const first = el.helpX, last = el.helpGo, a = document.activeElement;
+  if (!el.help.contains(a)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+});
+
+/* ---------- opstarten ---------- */
+async function boot() {
+  if (!configured()) { S.phase = 'auth'; show('cfg'); return; }
+  const saved = lsGet(TOKEN_KEY);
+  if (!saved) { enterGuest(); return; }              // nieuw bezoek: meteen het spel, geen netwerk nodig
+  S.phase = 'boot'; show('auth'); setMode('login'); el.authGo.disabled = true; el.guestBtn.disabled = true; el.conn.hidden = false; el.conn.textContent = 'Je account ophalen…';
+  let note = '';
+  try {
+    const me = await rpc('klik_me', { p_token: saved });
+    if (me && me.ok) { S.token = saved; el.conn.hidden = true; el.authGo.disabled = false; el.guestBtn.disabled = false; enterGame(me.username, me.best); return; }
+    lsDel(TOKEN_KEY);
+  } catch (e) { note = describeFailure(e) + ' Je speelt nu als gast.'; }   // het token blijft staan
+  el.conn.hidden = true; el.authGo.disabled = false; el.guestBtn.disabled = false;
+  enterGuest(note);
+}
+if (!lsGet(SEEN_KEY)) openHelp();
+boot();
+if (location.hash === '#debug') window.__klik = S;
+})();
+</script>
+</body>
+</html>
